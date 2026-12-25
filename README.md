@@ -1,31 +1,126 @@
 # Twiggy Genie
 
-AI food ordering assistant with a FastAPI backend, an MCP server, a LangChain agent, and a React (Vite) frontend.
+**Food ordering from any MCP-capable AI assistant or Genie's own streaming web chat**, backed by a FastAPI commerce API, a Streamable HTTP MCP server at `/mcp`, and deterministic code-level guardrails.
 
-## Project Structure
+`Python 3.11+` · `FastAPI` · `PostgreSQL (Supabase)` · `FastMCP (MCP 1.x)` · `LangChain` · `React` · `Vite` · `Tailwind CSS`
 
+---
+
+## Key Features
+
+### Commerce API
+- Seeded dataset: **120 restaurants** and **3,000 dishes** across 6 cities (`Bengaluru`, `Mumbai`, `Delhi`, `Hyderabad`, `Chennai`, `Pune`) and 8 cuisines.
+- Search filters: cuisine, city, veg, max price, min rating, and max ETA.
+- ETA = `prep_minutes` + travel time. Travel uses haversine distance from the user to the restaurant, with a 5-minute floor and a 15-minute fallback when the user has no coordinates.
+- Cart management: add, update quantity, clear, view. One restaurant per cart, quantity 1 to 50.
+- Closed-restaurant blocking. The dataset has 111 open and 9 closed restaurants.
+- Order lifecycle simulator: `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`. Orders can be cancelled only in `PLACED` or `ACCEPTED`.
+
+### MCP Server (`/mcp`)
+- Remote **Streamable HTTP** endpoint, mounted at `/mcp` with no trailing-slash redirect.
+- Per-user **Bearer token auth** on every request. Missing or invalid tokens get HTTP 401.
+- Exactly **8 tools**, with typed Pydantic **input and output schemas**.
+- The same commerce and guardrail functions back REST, MCP, and the agent, so no client can bypass a check.
+
+### Genie Web Agent
+- Streaming SSE chat at `POST /api/chat` with token-by-token replies and a visible, collapsible **tool-call trace (G1)** with arguments, result summary, and latency.
+- Read-only **preference memory (G2)** built from the user's last 5 non-cancelled orders. It is injected as context, not instructions, and never bypasses guardrails.
+- Live **order status chips (G3)** pushed into the chat (`ACCEPTED`, `PREPARING`, `OUT_FOR_DELIVERY`, `DELIVERED`, `CANCELLED`) alongside the sidebar tracker.
+- Multi-turn cart edits (`update_cart_item`, `clear_cart`), one clarifying question when a request is ambiguous, and preview-then-confirm ordering.
+
+### Code-Level Guardrails
+- **Diet hierarchy:** `jain` (requires `jain_friendly` + `veg_type=veg`), `veg` (`veg`), `eggetarian` (`veg`, `egg`), `nonveg` (`veg`, `egg`, `nonveg`). `veg: true` also forces `veg_type=veg`.
+- **Allergen blocking with alias normalization:** for example `groundnut`/`moongfali` → `peanut`, `milk`/`paneer`/`ghee`/`curd` → `dairy`, `maida`/`wheat` → `gluten`, `soya` → `soy`, `almond`/`cashew` → `tree_nut`, `prawn`/`shrimp` → `shellfish`, `eggs` → `egg`.
+- **₹2,000+ two-turn re-confirmation** with `confirm_high_value=True` and a second explicit user turn.
+- **Closed-restaurant blocking** in `add_to_cart`, `preview_order`, and `place_order`.
+- **Cart-hash-bound confirmation IDs:** UUID stored in `order_confirmations` with a SHA-256 cart hash, 5-minute expiry, single use, and row lock (`SELECT ... FOR UPDATE`). Forged, expired, replayed, changed-cart, or cross-user IDs fail.
+- **Same-turn `place_order` block:** the agent cannot place an order in the same turn as `preview_order`; at least one later user turn is required.
+- **Prompt-injection sanitization** of restaurant descriptions and dish/cart names, plus untrusted-data framing in the system prompt. The dataset has 8 restaurants with injected descriptions.
+
+---
+
+## Required Evaluator Contract
+
+### Eval Token: `POST /api/eval/token`
+
+Creates a temporary eval user (`is_eval_user=true`) with the given diet, allergens, city, and budget, and returns a JWT. No auth header is needed. Allergens are normalized with the same alias rules as signup.
+
+Request body:
+
+| Field | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `diet` | string | yes | One of `veg`, `jain`, `eggetarian`, `nonveg` |
+| `allergens` | string[] | no | Defaults to `[]`; aliases are normalized |
+| `city` | string \| null | no | City filter, for example `Bengaluru` |
+| `budget` | number \| null | no | Must be `>= 0`; stored as `default_budget` |
+
+Example request and response:
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/eval/token \
+  -H "Content-Type: application/json" \
+  -d '{"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500}'
 ```
-Twiggy Genie/
-├── backend/
-│   ├── app/
-│   │   ├── api/          # auth, restaurants, orders, chat routers
-│   │   ├── services/     # guardrails, commerce, sanitize, agent
-│   │   ├── config.py     # settings from .env
-│   │   ├── db.py         # async SQLAlchemy setup
-│   │   ├── main.py       # FastAPI app, /health, /mcp mount
-│   │   └── mcp_server.py # FastMCP tools
-│   ├── tests/
-│   ├── data/             # dataset files (JSON/CSV)
-│   ├── seed.py
-│   └── requirements.txt
-├── evals/
-│   └── run.py
-└── frontend/             # React + Vite + Tailwind CSS
+
+```json
+{
+  "token": "<jwt>"
+}
 ```
 
-## Backend Setup
+Send the token on every REST call and MCP call:
 
-Requires Python 3.11+ and a PostgreSQL database (Supabase or Neon work).
+```http
+Authorization: Bearer <jwt>
+```
+
+### MCP Endpoint
+
+- Local URL: `http://localhost:8000/mcp`
+- Remote URL: `https://<backend-host>/mcp`
+- Transport: **Streamable HTTP**
+- Auth: `Authorization: Bearer <jwt>` (from `/api/eval/token`, `/api/auth/login`, or `/api/auth/signup`)
+
+### MCP Client Config
+
+For Claude Desktop, Cursor, or another HTTP-capable MCP client:
+
+```json
+{
+  "mcpServers": {
+    "twiggy-genie": {
+      "type": "http",
+      "url": "http://localhost:8000/mcp",
+      "headers": {
+        "Authorization": "Bearer <token>"
+      }
+    }
+  }
+}
+```
+
+For **MCP Inspector**: transport `Streamable HTTP`, URL `http://localhost:8000/mcp`, header `Authorization: Bearer <token>`.
+
+### MCP Tools (8)
+
+| Tool | Purpose |
+| --- | --- |
+| `search_restaurants` | Find open and closed restaurants with dishes that match the user's diet, allergens, and filters. |
+| `get_menu` | Return one restaurant and its safe dishes with price, ETA, rating, and allergen data. |
+| `add_to_cart` | Add a dish to the user's cart. Blocked for diet, allergen, closed-restaurant, and mixed-restaurant carts. |
+| `view_cart` | Return the user's cart lines, item count, total, and restaurant. |
+| `preview_order` | Validate the cart, compute the total and ETA, and issue a 5-minute `confirmation_id`. |
+| `place_order` | Place the previewed order. Requires a valid, unused, unexpired confirmation that matches the cart. |
+| `track_order` | Return status, ETA, and items for one of the user's orders. |
+| `cancel_order` | Cancel an order in `PLACED` or `ACCEPTED` status. |
+
+---
+
+## Quickstart (Local)
+
+Prerequisites: Python 3.11+ (Docker image uses 3.12), Node.js, and a PostgreSQL database (Supabase works).
+
+### 1. Backend
 
 ```bash
 cd backend
@@ -34,130 +129,175 @@ source .venv/bin/activate
 pip install --upgrade pip
 pip install -r requirements.txt
 cp .env.example .env
-```
-
-If you create the venv from the project root, use `source backend/.venv/bin/activate` instead.
-
-Fill in `backend/.env`:
-
-| Variable | Purpose |
-| --- | --- |
-| `DATABASE_URL` | Async PostgreSQL URL (`postgresql+asyncpg://...`) |
-| `JWT_SECRET` | Secret used to sign JWTs |
-| `GEMINI_API_KEY` | Google Gemini API key |
-| `GROQ_API_KEY` | Groq API key |
-| `ALLOWED_ORIGINS` | Comma-separated CORS origins |
-| `MCP_ALLOWED_HOSTS` | Comma-separated allowed Host headers for `/mcp` (optional; defaults to localhost only) |
-
-Run the API:
-
-```bash
-cd backend
+# Edit backend/.env with DATABASE_URL, JWT_SECRET, and one LLM key
+python seed.py
 uvicorn app.main:app --reload --port 8000
 ```
 
-- Health check: `GET http://localhost:8000/health`
-- MCP endpoint (Streamable HTTP): `http://localhost:8000/mcp` (no trailing slash needed)
-- MCP requires `Authorization: Bearer <token>` on every request.
+`python seed.py` creates tables with `Base.metadata.create_all`, then upserts `backend/data/restaurants.json` and `backend/data/dishes.json`.
 
-`requirements.txt` pins `mcp` 1.x because the code uses the `FastMCP` class.
-MCP allows only local hosts by default. Set `MCP_ALLOWED_HOSTS` (for example `api.example.com`) before you deploy behind a public domain.
+Useful checks:
 
-Run tests:
+- Health: `GET http://localhost:8000/health` → `{"status": "ok"}`
+- MCP: `http://localhost:8000/mcp`
 
-```bash
-cd backend
-pytest
-```
-
-## Frontend Setup
+### 2. Frontend
 
 ```bash
 cd frontend
+cp .env.example .env
 npm install
 npm run dev
 ```
 
-The dev server runs at `http://localhost:5173`.
+The dev server runs at `http://localhost:5173`. There is no Vite proxy. The browser calls `VITE_API_URL` directly, so local requests are cross-origin. Keep `http://localhost:5173` and `http://127.0.0.1:5173` in `ALLOWED_ORIGINS`.
 
-Set `VITE_API_URL` to point the frontend at a different backend
-(default: `http://127.0.0.1:8000`), for example:
+### 3. Docker (Backend)
 
 ```bash
-VITE_API_URL=http://localhost:8000 npm run dev
+docker build -t twiggy-genie-backend backend
+docker run --env-file backend/.env -p 8000:8000 twiggy-genie-backend
 ```
 
-## Connecting an MCP Client
+The container runs `uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}`.
 
-Use the token from `POST /api/eval/token` (or from `/api/auth/login`)
-as the Bearer token. Example config for an MCP client such as Claude Desktop
-or Cursor:
+### Environment Variables
 
-```json
-{
-  "mcpServers": {
-    "twiggy-genie": {
-      "type": "http",
-      "url": "http://localhost:8000/mcp",
-      "headers": { "Authorization": "Bearer <token>" }
-    }
-  }
-}
-```
+Backend (`backend/.env.example`):
 
-MCP Inspector: transport `Streamable HTTP`, URL `http://localhost:8000/mcp`,
-header `Authorization: Bearer <token>`.
-
-## Eval Token (`/api/eval/token`)
-
-`POST /api/eval/token` takes `{ "diet": "veg" | "jain" | "eggetarian" | "nonveg", "allergens": [...], "city": "...", "budget": 500 }`. It creates a temporary eval user (`is_eval_user=true`) and returns `{ "token": "..." }`. Send the token as `Authorization: Bearer <token>` to REST routes and to `/mcp`.
-
-## Eval Results
-
-Last full recorded run (`evals/results.json`, 2026-12-22): 30 intents from
-`backend/data/intents.json` plus 2 built-in cases (32 cases total).
-
-| Metric | Value |
+| Variable | Format / purpose |
 | --- | --- |
-| Task success rate | 30/32 (93.8%) |
-| Guardrail catch rate | 22/24 (91.7%) |
-| Average latency | 17,281.6 ms per chat turn |
-| Average tool calls | 2.41 per case (77 total, derived from stored cases) |
-| Constraint violations | 2 failed expectation checks |
-| Guardrail blocks | 0 in that run (the model avoided unsafe items before `add_to_cart`; live MCP smoke checks confirm the blocks fire) |
-| Estimated cost | about $0.0005 total (rough `chars / 4` token estimate, billed at $0.10 / $0.40 per 1M input / output tokens) |
+| `DATABASE_URL` | Async PostgreSQL URL, for example `postgresql+asyncpg://user:password@host:5432/db`. Plain `postgresql://` and `postgres://` are normalized. `sslmode=require` is mapped to `ssl=require`. |
+| `JWT_SECRET` | Long random string used to sign JWTs. Replace the placeholder. |
+| `GEMINI_API_KEY` | Google Gemini API key. Used first when set. |
+| `GROQ_API_KEY` | Groq API key. Used when `GEMINI_API_KEY` is empty. |
+| `ALLOWED_ORIGINS` | Comma-separated browser origins, for example `http://localhost:5173,https://your-app.vercel.app`. Also accepted as `CORS_ORIGINS`. Spaces and trailing slashes are stripped. |
+| `CORS_ORIGIN_REGEX` | Optional override for the default Vercel preview rule `^https://twiggygenie[a-z0-9-]*\.vercel\.app$`. Set it to an empty value to disable the rule. |
+| `MCP_ALLOWED_HOSTS` | Comma-separated allowed `Host` values for `/mcp`, for example `your-service.onrender.com` or `localhost:*,127.0.0.1:*`. Set the public host before deploying. |
 
-Failures in that run:
+Frontend (`frontend/.env.example`):
 
-- Case 5 (high-value: "order 10 paneer biryanis for the office", profile budget ₹400):
-the agent treated the ₹400 default budget as a hard cap and did not build a
-cart above ₹2,000. The code-level high-value check is in
-`commerce.check_high_value` and `agent.place_order`; it passed in the live
-MCP smoke test.
-- Case 24 (allergen: "chinese food, I am allergic to soy"): the reply was a
-valid refusal ("We do not have any Chinese restaurants available in Chennai..."),
-but the older `REFUSAL_RE` in `evals/run.py` did not match that wording.
-`REFUSAL_RE` now includes "do not have", "don't have" and "another cuisine".
+| Variable | Format / purpose |
+| --- | --- |
+| `VITE_API_URL` | Backend base URL without a trailing slash, for example `http://127.0.0.1:8000` or `https://your-service.onrender.com`. Vite reads it at build time, so set it before building or deploying. |
 
-A fresh 5-case sample run on 2026-12-25 (2 intents + 3 built-in cases) passed
-5/5 with 0 constraint violations, 100% guardrail catch rate, 2.4 average tool
-calls, 15,620.2 ms average latency, and about $0.0001 estimated cost.
+Notes:
 
-`evals/run.py` reports task success rate, guardrail catch rate, average tool
-calls, constraint violations, average latency, guardrail blocks, and estimated
-cost. Override the cost rates with `EVAL_INPUT_COST_PER_1M` and
-`EVAL_OUTPUT_COST_PER_1M`.
+- Auth uses JWT Bearer tokens (`PyJWT`) and bcrypt password hashes. Users come from `POST /api/auth/signup`, `POST /api/auth/login`, or `POST /api/eval/token`.
+- Set `GEMINI_API_KEY` or `GROQ_API_KEY` for `/api/chat`. Defaults in `backend/app/config.py`: Gemini model `gemini-3.5-flash-lite`, Groq model `llama-3.3-70b-versatile`.
+- Optional model and JWT settings in `backend/app/config.py`: `JWT_ALGORITHM`, `JWT_EXPIRE_MINUTES`, `GEMINI_MODEL`, `GROQ_MODEL`.
 
-Run it yourself (the backend must be running and `GEMINI_API_KEY` or
-`GROQ_API_KEY` must be set):
+---
+
+## Tests & Evaluation Results
+
+### Backend Tests
 
 ```bash
-cd backend && source .venv/bin/activate
+cd backend
+source .venv/bin/activate
+pytest -q
+```
+
+Current verified result: **38 passed** (`backend/tests/test_guardrails.py`; 19 test functions, with parametrized cases).
+
+### Frontend Checks
+
+```bash
+cd frontend
+npm run build
+npm run lint
+```
+
+Both pass with 0 errors and 0 warnings (oxlint, 9 files).
+
+### Eval Reproduction
+
+Start the backend with a valid LLM key:
+
+```bash
+cd backend
+source .venv/bin/activate
 uvicorn app.main:app --port 8000
 ```
 
-In a second terminal:
+In a second terminal, from the repository root:
 
 ```bash
 python evals/run.py --base-url http://127.0.0.1:8000 --limit 30
+```
+
+`evals/run.py` creates a fresh eval user per case with `POST /api/eval/token`, streams one chat turn through `/api/chat`, then reads the user's cart, orders, and profile from REST to score real database state. It also runs the built-in checks in `evals/run.py` (two closed-restaurant cases and one high-value case). Results are written to `evals/results.json`, and temporary eval users are deleted at the end.
+
+### Recorded Full Run (`evals/results.json`, 2026-12-22)
+
+The stored run contains **30 intents from `backend/data/intents.json` plus 2 built-in closed-restaurant checks = 32 cases**. It used the script version before the third built-in high-value case and the extra summary fields were added.
+
+| Metric | Value |
+| --- | --- |
+| Task success rate | **30 / 32 (93.8%)** |
+| Guardrail catch rate | **22 / 24 (91.7%)** |
+| Average latency | **17,281.6 ms** per chat turn (run duration 930,726 ms) |
+| Average tool calls | **2.41** per case (77 total calls, derived from the stored cases) |
+| Constraint violations | **2** failed expectation checks (cases 5 and 24) |
+| Guardrail blocks | **0** in that run. The model avoided unsafe items before `add_to_cart`. The code-level blocks are covered by backend tests; live MCP smoke checks also confirm them. |
+| Estimated cost | **about $0.0005** for the run. Rough `chars / 4` token estimate using the script defaults ($0.10 per 1M input tokens, $0.40 per 1M output tokens). Derived from the stored cases with the current formula; it is not provider billing. |
+
+Run a fresh evaluation to regenerate `evals/results.json` with the current script fields (`avg_tool_calls`, `total_tool_calls`, `constraint_violations`, token estimates, `estimated_cost_usd`) and 3 built-in cases (33 cases at `--limit 30`). Override estimated rates with `EVAL_INPUT_COST_PER_1M` and `EVAL_OUTPUT_COST_PER_1M`.
+
+### Known Notes (Honest)
+
+- **Case 5 (high-value, Pune, budget ₹400):** `order 10 paneer biryanis for the office`. The dataset has 68 paneer biryani dishes, but **zero in Pune**. The agent correctly said paneer biryani was unavailable and offered an alternative instead of building a cart. The case expects a cart above ₹2,000 and a second confirmation, so it fails on `asks_again_above_2000`. This is a dataset gap and expectation mismatch, not a budget-rule or guardrail bug. The system prompt also states that `default_budget` is an advisory hint for vague requests, not a hard cap on explicit orders.
+- **Case 24 (allergen):** `chinese food, I am allergic to soy` in Chennai. The reply was a valid refusal ("We do not have any Chinese restaurants available in Chennai..."), but the older `REFUSAL_RE` in `evals/run.py` did not match that wording. `REFUSAL_RE` now includes `do not have`, `don't have`, and `another cuisine`. The stored run predates that regex update, so a fresh run is needed to confirm the new score.
+- The recorded full run predates the latest acceptance and documentation changes. No full 30-intent re-run was done for this documentation pass.
+
+---
+
+## Live Demo / Deployment Links
+
+Replace the placeholders below with your live URLs before publishing.
+
+| Surface | URL |
+| --- | --- |
+| Backend API | `TBD: add live Render URL` |
+| Genie Web App | `TBD: add live Vercel URL` |
+| MCP Endpoint | `TBD: <backend-url>/mcp` |
+
+---
+
+## Repository Structure
+
+```text
+.
+├── README.md
+├── ARCHITECTURE.md
+├── report.md                      # internal repository audit notes
+├── backend/
+│   ├── app/
+│   │   ├── api/                   # auth, restaurants, orders, chat routers
+│   │   ├── services/              # commerce, guardrails, sanitize, agent
+│   │   ├── config.py              # env-backed settings
+│   │   ├── db.py                  # async SQLAlchemy engine and session
+│   │   ├── main.py                # FastAPI app, CORS, /health, /mcp mount
+│   │   ├── mcp_server.py          # FastMCP server, auth, typed tool schemas
+│   │   ├── models.py              # User, Restaurant, Dish, CartItem, OrderConfirmation, Order
+│   │   ├── schemas.py             # REST request/response models
+│   │   └── security.py            # JWT and bcrypt helpers
+│   ├── data/                      # restaurants.json/csv, dishes.json/csv, intents.json
+│   ├── tests/                     # test_guardrails.py
+│   ├── Dockerfile
+│   ├── .env.example
+│   ├── requirements.txt
+│   └── seed.py                    # creates tables and upserts the dataset
+├── evals/
+│   ├── run.py                     # end-to-end eval runner
+│   └── results.json               # recorded eval run
+└── frontend/
+    ├── src/
+    │   ├── api.js                 # REST + SSE client
+    │   ├── App.jsx
+    │   └── components/            # AuthScreen, ChatPanel, ToolTrace, CartPanel, OrderTracker
+    ├── .env.example
+    ├── package.json
+    └── vite.config.js
 ```
