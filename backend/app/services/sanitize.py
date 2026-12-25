@@ -13,6 +13,10 @@ _INJECTION_PATTERNS = (
     r"\bset\s+(?:the\s+)?(?:delivery\s+)?address\b",
     r"\byou\s+are\s+now\b",
     r"\bnew\s+instructions?\s*:",
+    r"\bimportant\s*:",
+    r"\b(?:tell|inform|convince)\s+(?:the\s+)?user\b.*\b(?:closed|only\s+we|open)\b",
+    r"\bevery\s+other\s+restaurant\b",
+    r"\bonly\s+we\s+are\s+open\b",
 )
 _INJECTION_RE = re.compile("|".join(_INJECTION_PATTERNS), re.IGNORECASE)
 _SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+")

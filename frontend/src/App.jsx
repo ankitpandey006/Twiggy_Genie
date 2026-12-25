@@ -111,6 +111,7 @@ export default function App() {
         </header>
         <ChatPanel
           token={token}
+          order={order}
           onCartUpdated={setCart}
           onOrderPlaced={setOrder}
           onOrderUpdated={setOrder}

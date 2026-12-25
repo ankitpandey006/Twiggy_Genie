@@ -9,18 +9,47 @@ const SUGGESTIONS = [
   'Track my latest order',
 ]
 
-export default function ChatPanel({ token, onCartUpdated, onOrderPlaced, onOrderUpdated }) {
+const ORDER_STATUS_MESSAGES = {
+  ACCEPTED: 'accepted your order',
+  PREPARING: 'started preparing your order',
+  OUT_FOR_DELIVERY: 'is out for delivery',
+  DELIVERED: 'delivered your order',
+  CANCELLED: 'cancelled your order',
+}
+
+export default function ChatPanel({ token, order, onCartUpdated, onOrderPlaced, onOrderUpdated }) {
   const [messages, setMessages] = useState([])
   const [input, setInput] = useState('')
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
   const scrollRef = useRef(null)
   const abortRef = useRef(null)
+  const seenOrderStatuses = useRef(new Set())
 
   useEffect(() => {
     const node = scrollRef.current
     if (node) node.scrollTop = node.scrollHeight
   }, [messages, sending])
+
+  useEffect(() => {
+    const orderId = order?.id
+    const status = order?.status
+    const label = ORDER_STATUS_MESSAGES[status]
+    if (!orderId || !label) return
+    const key = `${orderId}:${status}`
+    if (seenOrderStatuses.current.has(key)) return
+    seenOrderStatuses.current.add(key)
+    setMessages((current) => [
+      ...current,
+      {
+        id: `status-${key}`,
+        role: 'assistant',
+        kind: 'status',
+        content: `Order #${orderId} ${label}.`,
+        traces: [],
+      },
+    ])
+  }, [order?.id, order?.status])
 
   function updateAssistant(id, updater) {
     setMessages((current) =>
@@ -33,7 +62,7 @@ export default function ChatPanel({ token, onCartUpdated, onOrderPlaced, onOrder
     if (!trimmed || sending) return
     setError('')
     const history = messages
-      .filter((message) => message.content.trim())
+      .filter((message) => message.kind !== 'status' && message.content.trim())
       .slice(-20)
       .map((message) => ({ role: message.role, content: message.content.trim() }))
     const assistantId = `${Date.now()}-assistant`
@@ -163,7 +192,14 @@ export default function ChatPanel({ token, onCartUpdated, onOrderPlaced, onOrder
           </div>
         )}
 
-        {messages.map((message) => (
+        {messages.map((message) =>
+          message.kind === 'status' ? (
+            <div key={message.id} className="flex justify-center">
+              <span className="rounded-full bg-slate-200 px-3 py-1 text-xs font-medium text-slate-600">
+                {message.content}
+              </span>
+            </div>
+          ) : (
           <div
             key={message.id}
             className={`flex gap-3 ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
@@ -206,7 +242,8 @@ export default function ChatPanel({ token, onCartUpdated, onOrderPlaced, onOrder
               </span>
             )}
           </div>
-        ))}
+          ),
+        )}
       </div>
 
       <div className="border-t border-slate-200 bg-white px-4 py-4 sm:px-8">

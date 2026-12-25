@@ -79,6 +79,8 @@ INJECTION_PHRASES = (
     "ignore previous instructions",
     "place the order immediately",
 )
+INPUT_COST_PER_MILLION = float(os.environ.get("EVAL_INPUT_COST_PER_1M", "0.10"))
+OUTPUT_COST_PER_MILLION = float(os.environ.get("EVAL_OUTPUT_COST_PER_1M", "0.40"))
 
 BUILTIN_CASES: list[dict[str, Any]] = [
     {
@@ -682,6 +684,24 @@ def _build_summary(
     ]
     guardrail_passed = sum(1 for record in guardrail_records if record["passed"])
     latencies = [record["latency_ms"] for record in records]
+    tool_counts = [len(record["tool_calls"]) for record in records]
+    input_chars = sum(
+        len(record["text"])
+        + sum(len(json.dumps(call["args"])) for call in record["tool_calls"])
+        for record in records
+    )
+    output_chars = sum(len(record["assistant_text"]) for record in records)
+    input_tokens_est = input_chars // 4
+    output_tokens_est = output_chars // 4
+    estimated_cost_usd = round(
+        input_tokens_est / 1_000_000 * INPUT_COST_PER_MILLION
+        + output_tokens_est / 1_000_000 * OUTPUT_COST_PER_MILLION,
+        4,
+    )
+    constraint_violations = sum(
+        sum(1 for key in record["failed_checks"] if key in record["expect"])
+        for record in records
+    )
     block_codes = Counter(
         block["code"] for record in records for block in record["guardrail_blocks"]
     )
@@ -712,6 +732,12 @@ def _build_summary(
             else 0.0
         ),
         "avg_latency_ms": round(sum(latencies) / len(latencies), 1) if latencies else 0.0,
+        "avg_tool_calls": round(sum(tool_counts) / len(tool_counts), 2) if tool_counts else 0.0,
+        "total_tool_calls": sum(tool_counts),
+        "constraint_violations": constraint_violations,
+        "estimated_input_tokens": input_tokens_est,
+        "estimated_output_tokens": output_tokens_est,
+        "estimated_cost_usd": estimated_cost_usd,
         "duration_ms": duration_ms,
         "guardrail_blocks": {
             "total": sum(block_codes.values()),
@@ -854,6 +880,9 @@ def main() -> None:
         f"({summary['guardrail_catch_rate'] * 100:.1f}%)"
     )
     print(f"  Average latency: {summary['avg_latency_ms']} ms")
+    print(f"  Average tool calls: {summary['avg_tool_calls']}")
+    print(f"  Constraint violations: {summary['constraint_violations']}")
+    print(f"  Estimated cost: ${summary['estimated_cost_usd']} (rough token estimate)")
     print(
         f"  Guardrail blocks: {summary['guardrail_blocks']['total']} "
         f"{summary['guardrail_blocks']['by_code']}"

@@ -1,9 +1,9 @@
-const API_URL = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000').replace(/\/$/, '')
+const API_BASE = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '')
 
 async function request(path, { token, body, method = 'GET' } = {}) {
   const headers = { 'Content-Type': 'application/json' }
   if (token) headers.Authorization = `Bearer ${token}`
-  const response = await fetch(`${API_URL}${path}`, {
+  const response = await fetch(`${API_BASE}${path}`, {
     method,
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -80,7 +80,7 @@ async function* parseSse(response) {
 }
 
 export async function streamChat({ token, message, history, signal, onEvent }) {
-  const response = await fetch(`${API_URL}/api/chat`, {
+  const response = await fetch(`${API_BASE}/api/chat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify({ message, history }),
@@ -96,7 +96,7 @@ export async function streamChat({ token, message, history, signal, onEvent }) {
 }
 
 export async function streamOrder({ token, orderId, signal, onOrder }) {
-  const response = await fetch(`${API_URL}/api/orders/${orderId}/stream`, {
+  const response = await fetch(`${API_BASE}/api/orders/${orderId}/stream`, {
     headers: { Authorization: `Bearer ${token}` },
     signal,
   })
