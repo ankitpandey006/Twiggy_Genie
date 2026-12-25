@@ -13,6 +13,35 @@
 | **GitHub Repository** | https://github.com/ankitpandey006/Twiggy_Genie |
 | **Genie Web App (Frontend)** | https://twiggygenie-2ogr17h6a-ankitpandey006s-projects.vercel.app |
 | **Backend API (Render)** | https://twiggy-genie-q7qs.onrender.com |
+
+---
+
+## Screenshots
+
+### Live Genie Web App
+Streaming reply with an expanded tool-call trace, live cart, and order tracking for order #32.
+
+![Twiggy Genie web app showing a streaming reply, tool-call trace, live cart, and order tracker](demo-cart-preview.png)
+
+### MCP Inspector
+Connected to the live Render `/mcp` endpoint over Streamable HTTP; `tools/list` returns OK.
+
+![MCP Inspector connected to the Twiggy Genie server at twiggy-genie-q7qs.onrender.com/mcp](mcp-inspector.png)
+
+### Evaluation Results
+`python evals/run.py --limit 30`: 33 cases, 30 passed (90.9%), guardrail catch rate 22/25 (88.0%).
+
+![Eval run terminal output with per-case results and summary](eval-results.png)
+
+Details for the three failed eval checks: case 5 (high-value), case 24 (soy, Chennai), and case 26 (egg, Mumbai).
+
+![Terminal output showing the three failed eval cases and their reply text](eval-results2.png)
+
+### Backend Test Suite
+`pytest -q` in `backend/`: 38 passed.
+
+![Terminal output of pytest -q showing 38 passed](pytest-results.png)
+
 ---
 
 ## Key Features
