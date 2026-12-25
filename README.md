@@ -11,7 +11,7 @@
 | Surface | URL |
 | --- | --- |
 | **GitHub Repository** | https://github.com/ankitpandey006/Twiggy_Genie |
-| **Genie Web App (Frontend)** | https://twiggygenie-2ogr17h6a-ankitpandey006s-projects.vercel.app |
+| **Genie Web App (Frontend)** | https://twiggygenie-ruddy.vercel.app/ |
 | **Backend API (Render)** | https://twiggy-genie-q7qs.onrender.com |
 
 ---
