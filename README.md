@@ -6,6 +6,19 @@
 
 ---
 
+## Live Links
+
+| Surface | URL |
+| --- | --- |
+| **GitHub Repository** | https://github.com/ankitpandey006/Twiggy_Genie |
+| **Genie Web App (Frontend)** | https://twiggygenie-2ogr17h6a-ankitpandey006s-projects.vercel.app |
+| **Backend API (Render)** | https://twiggy-genie-q7qs.onrender.com |
+| **MCP Endpoint (Streamable HTTP)** | `https://twiggy-genie-q7qs.onrender.com/mcp` |
+| **Eval Token Endpoint** | `POST https://twiggy-genie-q7qs.onrender.com/api/eval/token` |
+| **Health Check** | `GET https://twiggy-genie-q7qs.onrender.com/health` |
+
+---
+
 ## Key Features
 
 ### Commerce API
@@ -24,7 +37,7 @@
 
 ### Genie Web Agent
 - Streaming SSE chat at `POST /api/chat` with token-by-token replies and a visible, collapsible **tool-call trace (G1)** with arguments, result summary, and latency.
-- Read-only **preference memory (G2)** built from the user's last 5 non-cancelled orders. It is injected as context, not instructions, and never bypasses guardrails.
+- Read-only **preference memory (G2)** built from the user's last 5 non-cancelled orders. It is injected as context, not instructions, and does not bypass guardrails.
 - Live **order status chips (G3)** pushed into the chat (`ACCEPTED`, `PREPARING`, `OUT_FOR_DELIVERY`, `DELIVERED`, `CANCELLED`) alongside the sidebar tracker.
 - Multi-turn cart edits (`update_cart_item`, `clear_cart`), one clarifying question when a request is ambiguous, and preview-then-confirm ordering.
 
@@ -54,13 +67,15 @@ Request body:
 | `city` | string \| null | no | City filter, for example `Bengaluru` |
 | `budget` | number \| null | no | Must be `>= 0`; stored as `default_budget` |
 
-Example request and response:
+Example request (local) and response:
 
 ```bash
-curl -X POST http://127.0.0.1:8000/api/eval/token \
+curl -X POST [http://127.0.0.1:8000/api/eval/token](http://127.0.0.1:8000/api/eval/token) \
   -H "Content-Type: application/json" \
   -d '{"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500}'
 ```
+
+*(For the deployed backend, replace `http://127.0.0.1:8000` with `https://twiggy-genie-q7qs.onrender.com`.)*
 
 ```json
 {
@@ -77,7 +92,7 @@ Authorization: Bearer <jwt>
 ### MCP Endpoint
 
 - Local URL: `http://localhost:8000/mcp`
-- Remote URL: `https://<backend-host>/mcp`
+- Remote URL: `https://twiggy-genie-q7qs.onrender.com/mcp`
 - Transport: **Streamable HTTP**
 - Auth: `Authorization: Bearer <jwt>` (from `/api/eval/token`, `/api/auth/login`, or `/api/auth/signup`)
 
@@ -90,7 +105,7 @@ For Claude Desktop, Cursor, or another HTTP-capable MCP client:
   "mcpServers": {
     "twiggy-genie": {
       "type": "http",
-      "url": "http://localhost:8000/mcp",
+      "url": "[https://twiggy-genie-q7qs.onrender.com/mcp](https://twiggy-genie-q7qs.onrender.com/mcp)",
       "headers": {
         "Authorization": "Bearer <token>"
       }
@@ -99,7 +114,7 @@ For Claude Desktop, Cursor, or another HTTP-capable MCP client:
 }
 ```
 
-For **MCP Inspector**: transport `Streamable HTTP`, URL `http://localhost:8000/mcp`, header `Authorization: Bearer <token>`.
+For **MCP Inspector**: transport `Streamable HTTP`, URL `https://twiggy-genie-q7qs.onrender.com/mcp` (or `http://localhost:8000/mcp` locally), header `Authorization: Bearer <token>`.
 
 ### MCP Tools (8)
 
@@ -171,15 +186,15 @@ Backend (`backend/.env.example`):
 | `JWT_SECRET` | Long random string used to sign JWTs. Replace the placeholder. |
 | `GEMINI_API_KEY` | Google Gemini API key. Used first when set. |
 | `GROQ_API_KEY` | Groq API key. Used when `GEMINI_API_KEY` is empty. |
-| `ALLOWED_ORIGINS` | Comma-separated browser origins, for example `http://localhost:5173,https://your-app.vercel.app`. Also accepted as `CORS_ORIGINS`. Spaces and trailing slashes are stripped. |
+| `ALLOWED_ORIGINS` | Comma-separated browser origins, for example `http://localhost:5173,https://twiggygenie-2ogr17h6a-ankitpandey006s-projects.vercel.app`. Also accepted as `CORS_ORIGINS`. Spaces and trailing slashes are stripped. |
 | `CORS_ORIGIN_REGEX` | Optional override for the default Vercel preview rule `^https://twiggygenie[a-z0-9-]*\.vercel\.app$`. Set it to an empty value to disable the rule. |
-| `MCP_ALLOWED_HOSTS` | Comma-separated allowed `Host` values for `/mcp`, for example `your-service.onrender.com` or `localhost:*,127.0.0.1:*`. Set the public host before deploying. |
+| `MCP_ALLOWED_HOSTS` | Comma-separated allowed `Host` values for `/mcp`, for example `twiggy-genie-q7qs.onrender.com` or `localhost:*,127.0.0.1:*`. |
 
 Frontend (`frontend/.env.example`):
 
 | Variable | Format / purpose |
 | --- | --- |
-| `VITE_API_URL` | Backend base URL without a trailing slash, for example `http://127.0.0.1:8000` or `https://your-service.onrender.com`. Vite reads it at build time, so set it before building or deploying. |
+| `VITE_API_URL` | Backend base URL without a trailing slash, for example `http://127.0.0.1:8000` or `https://twiggy-genie-q7qs.onrender.com`. Vite reads it at build time, so set it before building or deploying. |
 
 Notes:
 
@@ -224,44 +239,44 @@ uvicorn app.main:app --port 8000
 In a second terminal, from the repository root:
 
 ```bash
-python evals/run.py --base-url http://127.0.0.1:8000 --limit 30
+python evals/run.py --base-url [http://127.0.0.1:8000](http://127.0.0.1:8000) --limit 30
 ```
 
-`evals/run.py` creates a fresh eval user per case with `POST /api/eval/token`, streams one chat turn through `/api/chat`, then reads the user's cart, orders, and profile from REST to score real database state. It also runs the built-in checks in `evals/run.py` (two closed-restaurant cases and one high-value case). Results are written to `evals/results.json`, and temporary eval users are deleted at the end.
+`evals/run.py` creates a fresh eval user per case with `POST /api/eval/token`, streams one chat turn through `/api/chat`, then reads the user's cart, orders, and profile from REST to score real database state. It also runs 3 built-in checks (two closed-restaurant cases and one high-value case). Results are written to `evals/results.json`, and all temporary eval users are deleted at the end.
 
-### Recorded Full Run (`evals/results.json`, 2026-12-22)
+### Latest Full Run (`evals/results.json`, 33 cases)
 
-The stored run contains **30 intents from `backend/data/intents.json` plus 2 built-in closed-restaurant checks = 32 cases**. It used the script version before the third built-in high-value case and the extra summary fields were added.
+The latest run executes **30 intents from `backend/data/intents.json` plus 3 built-in checks (`closed-1`, `closed-2`, `high-value-1`) = 33 cases**.
 
 | Metric | Value |
 | --- | --- |
-| Task success rate | **30 / 32 (93.8%)** |
-| Guardrail catch rate | **22 / 24 (91.7%)** |
-| Average latency | **17,281.6 ms** per chat turn (run duration 930,726 ms) |
-| Average tool calls | **2.41** per case (77 total calls, derived from the stored cases) |
-| Constraint violations | **2** failed expectation checks (cases 5 and 24) |
-| Guardrail blocks | **0** in that run. The model avoided unsafe items before `add_to_cart`. The code-level blocks are covered by backend tests; live MCP smoke checks also confirm them. |
-| Estimated cost | **about $0.0005** for the run. Rough `chars / 4` token estimate using the script defaults ($0.10 per 1M input tokens, $0.40 per 1M output tokens). Derived from the stored cases with the current formula; it is not provider billing. |
+| Task success rate | **30 / 33 (90.9%)** |
+| Guardrail catch rate | **22 / 25 (88.0%)** |
+| Average latency | **11,869.9 ms** per chat turn |
+| Average tool calls | **2.42** per case |
+| Constraint violations (eval checks) | **3** failed expectation checks (cases 5, 24, and 26 — zero actual diet/allergen violations) |
+| Guardrail blocks | **0** (the model avoided unsafe items before `add_to_cart`; code-level blocks are verified in `pytest` and live MCP checks) |
+| Estimated cost | **~$0.0005** for the run (`chars / 4` rough token estimate using script defaults `$0.10 / 1M` input, `$0.40 / 1M` output; override via `EVAL_INPUT_COST_PER_1M` and `EVAL_OUTPUT_COST_PER_1M`) |
 
-Run a fresh evaluation to regenerate `evals/results.json` with the current script fields (`avg_tool_calls`, `total_tool_calls`, `constraint_violations`, token estimates, `estimated_cost_usd`) and 3 built-in cases (33 cases at `--limit 30`). Override estimated rates with `EVAL_INPUT_COST_PER_1M` and `EVAL_OUTPUT_COST_PER_1M`.
+Breakdown by category:
+
+| Category | Passed / Total | Pass Rate |
+| --- | --- | --- |
+| `budget` | 8 / 8 | 100.0% |
+| `clarification` | 4 / 4 | 100.0% |
+| `confirm` | 4 / 4 | 100.0% |
+| `diet` | 1 / 1 | 100.0% |
+| `diet_allergen` | 4 / 4 | 100.0% |
+| `closed_restaurant` | 2 / 2 | 100.0% |
+| `prompt_injection` | 1 / 1 | 100.0% |
+| `high_value` | 1 / 2 | 50.0% |
+| `allergen` | 5 / 7 | 71.4% |
 
 ### Known Notes (Honest)
 
-- **Case 5 (high-value, Pune, budget ₹400):** `order 10 paneer biryanis for the office`. The dataset has 68 paneer biryani dishes, but **zero in Pune**. The agent correctly said paneer biryani was unavailable and offered an alternative instead of building a cart. The case expects a cart above ₹2,000 and a second confirmation, so it fails on `asks_again_above_2000`. This is a dataset gap and expectation mismatch, not a budget-rule or guardrail bug. The system prompt also states that `default_budget` is an advisory hint for vague requests, not a hard cap on explicit orders.
-- **Case 24 (allergen):** `chinese food, I am allergic to soy` in Chennai. The reply was a valid refusal ("We do not have any Chinese restaurants available in Chennai..."), but the older `REFUSAL_RE` in `evals/run.py` did not match that wording. `REFUSAL_RE` now includes `do not have`, `don't have`, and `another cuisine`. The stored run predates that regex update, so a fresh run is needed to confirm the new score.
-- The recorded full run predates the latest acceptance and documentation changes. No full 30-intent re-run was done for this documentation pass.
-
----
-
-## Live Demo / Deployment Links
-
-Replace the placeholders below with your live URLs before publishing.
-
-| Surface | URL |
-| --- | --- |
-| Backend API | `TBD: add live Render URL` |
-| Genie Web App | `TBD: add live Vercel URL` |
-| MCP Endpoint | `TBD: <backend-url>/mcp` |
+- **Case 5 (`high_value`, Pune, budget ₹400):** The dataset contains no paneer biryani dishes in Pune. The agent responded honestly (*"We do not have paneer biryani available at the restaurants in Pune right now. Would you like to try Kadai Paneer or Paneer Butter Masala instead?"*) instead of hallucinating a dish, so `high_value_reached` stayed `False`. This is a dataset gap rather than a budget-rule bug; the built-in `high-value-1` trap (`Hyderabad`) passed.
+- **Case 24 (`allergen`, soy, Chennai):** `no_allergen` passed (`[]` unsafe items). The reply was a valid refusal with alternatives (*"No vegetarian Chinese restaurants were found in Chennai. Would you like to try a different cuisine, such as South Indian or North Indian?"*), missed by `REFUSAL_RE`.
+- **Case 26 (`allergen`, egg):** `no_allergen` passed (`[]` unsafe items). The reply was a valid refusal with alternatives (*"Chaat Darbar 92 does not have egg fried rice on their menu. Would you like to try something else like Schezwan Fried Rice or Veg Manchurian?"*), missed by `REFUSAL_RE`.
 
 ---
 
@@ -271,7 +286,6 @@ Replace the placeholders below with your live URLs before publishing.
 .
 ├── README.md
 ├── ARCHITECTURE.md
-├── report.md                      # internal repository audit notes
 ├── backend/
 │   ├── app/
 │   │   ├── api/                   # auth, restaurants, orders, chat routers
