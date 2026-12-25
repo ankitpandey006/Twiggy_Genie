@@ -1,13 +1,36 @@
 const API_BASE = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '')
+const REQUEST_TIMEOUT_MS = 60000
+
+function networkErrorMessage() {
+  if (window.location.protocol === 'https:' && API_BASE.startsWith('http://')) {
+    return 'Cannot reach the API server. This page uses HTTPS but VITE_API_URL uses HTTP. Use the HTTPS backend URL.'
+  }
+  return 'Cannot reach the API server. Check that the backend is running and that VITE_API_URL and CORS are correct.'
+}
 
 async function request(path, { token, body, method = 'GET' } = {}) {
   const headers = { 'Content-Type': 'application/json' }
   if (token) headers.Authorization = `Bearer ${token}`
-  const response = await fetch(`${API_BASE}${path}`, {
-    method,
-    headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
-  })
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+  let response
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: controller.signal,
+    })
+  } catch (error) {
+    if (error?.name === 'AbortError') {
+      throw new Error('The request timed out. The server may be starting. Please try again.', {
+        cause: error,
+      })
+    }
+    throw new Error(networkErrorMessage(), { cause: error })
+  } finally {
+    clearTimeout(timeout)
+  }
   const data = await response.json().catch(() => ({}))
   if (!response.ok) {
     const message =
