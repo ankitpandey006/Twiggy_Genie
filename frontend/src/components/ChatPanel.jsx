@@ -4,9 +4,22 @@ import { streamChat } from '../api'
 import ToolTrace from './ToolTrace'
 
 const SUGGESTIONS = [
-  'Show me veg restaurants in Bengaluru under ₹400',
-  'What is in my cart?',
-  'Track my latest order',
+  {
+    label: 'Veg dinner under ₹400',
+    prompt: 'Show me veg restaurants in Bengaluru under ₹400',
+  },
+  {
+    label: 'Spicy chicken biryani',
+    prompt: 'Find a spicy chicken biryani and add one to my cart',
+  },
+  {
+    label: 'What is in my cart?',
+    prompt: 'What is in my cart?',
+  },
+  {
+    label: 'Track my latest order',
+    prompt: 'Track my latest order',
+  },
 ]
 
 const ORDER_STATUS_MESSAGES = {
@@ -15,6 +28,14 @@ const ORDER_STATUS_MESSAGES = {
   OUT_FOR_DELIVERY: 'is out for delivery',
   DELIVERED: 'delivered your order',
   CANCELLED: 'cancelled your order',
+}
+
+const STATUS_STYLES = {
+  ACCEPTED: 'border-sky-200 bg-sky-50 text-sky-700',
+  PREPARING: 'border-amber-200 bg-amber-50 text-amber-700',
+  OUT_FOR_DELIVERY: 'border-orange-200 bg-orange-50 text-orange-700',
+  DELIVERED: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+  CANCELLED: 'border-red-200 bg-red-50 text-red-700',
 }
 
 export default function ChatPanel({ token, order, onCartUpdated, onOrderPlaced, onOrderUpdated }) {
@@ -28,7 +49,7 @@ export default function ChatPanel({ token, order, onCartUpdated, onOrderPlaced, 
 
   useEffect(() => {
     const node = scrollRef.current
-    if (node) node.scrollTop = node.scrollHeight
+    if (node) node.scrollTo({ top: node.scrollHeight, behavior: 'smooth' })
   }, [messages, sending])
 
   useEffect(() => {
@@ -45,6 +66,7 @@ export default function ChatPanel({ token, order, onCartUpdated, onOrderPlaced, 
         id: `status-${key}`,
         role: 'assistant',
         kind: 'status',
+        status,
         content: `Order #${orderId} ${label}.`,
         traces: [],
       },
@@ -163,96 +185,121 @@ export default function ChatPanel({ token, order, onCartUpdated, onOrderPlaced, 
     }
   }
 
+  const lastMessageId = messages[messages.length - 1]?.id
+
   return (
-    <section className="flex min-h-0 flex-1 flex-col">
-      <div ref={scrollRef} className="flex-1 space-y-5 overflow-y-auto px-4 py-6 sm:px-8">
+    <section className="flex min-h-0 flex-1 flex-col bg-zinc-50">
+      <div ref={scrollRef} className="flex-1 space-y-5 overflow-y-auto px-4 py-6 sm:px-6">
         {messages.length === 0 && (
-          <div className="mx-auto flex max-w-xl flex-col items-center gap-4 py-10 text-center">
-            <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
-              <Bot className="h-7 w-7" aria-hidden="true" />
+          <div className="mx-auto flex max-w-xl flex-col items-center gap-5 py-10 text-center">
+            <span className="flex h-16 w-16 items-center justify-center rounded-3xl bg-gradient-to-br from-orange-500 to-amber-500 text-white shadow-lg shadow-orange-200">
+              <Bot className="h-8 w-8" aria-hidden="true" />
             </span>
-            <div>
-              <h2 className="text-xl font-semibold text-slate-900">Ask the Genie for food</h2>
-              <p className="mt-1 text-sm text-slate-500">
-                Search menus, edit your cart, preview the bill, and place orders.
+            <div className="space-y-1.5">
+              <h2 className="text-2xl font-bold tracking-tight text-zinc-900">
+                What are you craving?
+              </h2>
+              <p className="mx-auto max-w-md text-sm leading-relaxed text-zinc-500">
+                Ask the Genie to find dishes, edit your cart, preview the bill, or place an order.
+                Diet and allergen checks run automatically.
               </p>
             </div>
-            <div className="flex flex-wrap justify-center gap-2">
+            <div className="grid w-full max-w-lg grid-cols-1 gap-2 sm:grid-cols-2">
               {SUGGESTIONS.map((suggestion) => (
                 <button
-                  key={suggestion}
+                  key={suggestion.prompt}
                   type="button"
-                  onClick={() => send(suggestion)}
-                  className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:border-emerald-300 hover:text-emerald-700"
+                  onClick={() => send(suggestion.prompt)}
+                  className="group rounded-2xl border border-zinc-200 bg-white px-4 py-3 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-orange-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100"
                 >
-                  {suggestion}
+                  <span className="block text-sm font-semibold text-zinc-800 group-hover:text-orange-700">
+                    {suggestion.label}
+                  </span>
+                  <span className="mt-0.5 block truncate text-xs text-zinc-400">
+                    {suggestion.prompt}
+                  </span>
                 </button>
               ))}
             </div>
           </div>
         )}
 
-        {messages.map((message) =>
-          message.kind === 'status' ? (
-            <div key={message.id} className="flex justify-center">
-              <span className="rounded-full bg-slate-200 px-3 py-1 text-xs font-medium text-slate-600">
-                {message.content}
-              </span>
-            </div>
-          ) : (
-          <div
-            key={message.id}
-            className={`flex gap-3 ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
-          >
-            {message.role === 'assistant' && (
-              <span className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
-                <Bot className="h-4 w-4" aria-hidden="true" />
-              </span>
-            )}
-            <div className={`min-w-0 max-w-2xl space-y-2 ${message.role === 'user' ? 'items-end' : ''}`}>
-              {message.traces.length > 0 && (
-                <div className="space-y-1.5">
-                  {message.traces.map((trace) => (
-                    <ToolTrace key={trace.id} trace={trace} />
-                  ))}
-                </div>
-              )}
-              {message.content && (
-                <div
-                  className={`whitespace-pre-wrap rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
-                    message.role === 'user'
-                      ? 'rounded-br-md bg-slate-900 text-white'
-                      : 'rounded-bl-md border border-slate-200 bg-white text-slate-800 shadow-sm'
+        {messages.map((message) => {
+          if (message.kind === 'status') {
+            return (
+              <div key={message.id} className="flex justify-center">
+                <span
+                  className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium ${
+                    STATUS_STYLES[message.status] || 'border-zinc-200 bg-zinc-100 text-zinc-600'
                   }`}
                 >
+                  <span className="h-1.5 w-1.5 rounded-full bg-current opacity-70" />
                   {message.content}
-                </div>
+                </span>
+              </div>
+            )
+          }
+
+          const isStreaming = sending && message.id === lastMessageId
+          const isUser = message.role === 'user'
+
+          return (
+            <div key={message.id} className={`flex gap-3 ${isUser ? 'justify-end' : 'justify-start'}`}>
+              {!isUser && (
+                <span className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-orange-500 to-amber-500 text-white shadow-sm shadow-orange-200">
+                  <Bot className="h-4 w-4" aria-hidden="true" />
+                </span>
               )}
-              {message.role === 'assistant' && !message.content && sending && (
-                <div className="flex items-center gap-1.5 px-1 py-2 text-slate-400">
-                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-slate-400" />
-                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-slate-400 [animation-delay:150ms]" />
-                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-slate-400 [animation-delay:300ms]" />
-                </div>
+              <div className={`min-w-0 max-w-2xl space-y-2 ${isUser ? 'items-end' : ''}`}>
+                {message.traces.length > 0 && (
+                  <div className="space-y-1.5">
+                    {message.traces.map((trace) => (
+                      <ToolTrace key={trace.id} trace={trace} />
+                    ))}
+                  </div>
+                )}
+                {message.content && (
+                  <div
+                    className={`whitespace-pre-wrap rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
+                      isUser
+                        ? 'rounded-br-md bg-zinc-900 text-white'
+                        : 'rounded-bl-md border border-zinc-200 bg-white text-zinc-800 shadow-sm'
+                    }`}
+                  >
+                    {message.content}
+                    {isStreaming && !isUser && (
+                      <span className="ml-0.5 inline-block h-4 w-0.5 animate-pulse rounded-sm bg-orange-500 align-middle" />
+                    )}
+                  </div>
+                )}
+                {!isUser && !message.content && isStreaming && (
+                  <div className="inline-flex items-center gap-1.5 rounded-2xl rounded-bl-md border border-zinc-200 bg-white px-4 py-3 shadow-sm">
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-orange-400" />
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-orange-400 [animation-delay:120ms]" />
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-orange-400 [animation-delay:240ms]" />
+                  </div>
+                )}
+              </div>
+              {isUser && (
+                <span className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-200 text-zinc-600">
+                  <User className="h-4 w-4" aria-hidden="true" />
+                </span>
               )}
             </div>
-            {message.role === 'user' && (
-              <span className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-200 text-slate-600">
-                <User className="h-4 w-4" aria-hidden="true" />
-              </span>
-            )}
-          </div>
-          ),
-        )}
+          )
+        })}
       </div>
 
-      <div className="border-t border-slate-200 bg-white px-4 py-4 sm:px-8">
+      <div className="border-t border-zinc-200 bg-white/90 px-4 py-4 backdrop-blur sm:px-6">
         {error && (
-          <p className="mb-2 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-600" role="alert">
+          <p
+            className="mx-auto mb-2 max-w-3xl rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+            role="alert"
+          >
             {error}
           </p>
         )}
-        <form onSubmit={handleSubmit} className="flex items-end gap-2">
+        <form onSubmit={handleSubmit} className="mx-auto flex w-full max-w-3xl items-end gap-2">
           <textarea
             rows={1}
             value={input}
@@ -260,13 +307,13 @@ export default function ChatPanel({ token, order, onCartUpdated, onOrderPlaced, 
             onKeyDown={handleKeyDown}
             disabled={sending}
             placeholder="Ask for a dish, a restaurant, or a cart change..."
-            className="max-h-32 min-h-[46px] flex-1 resize-none rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none focus:border-emerald-500 focus:bg-white disabled:opacity-60"
+            className="max-h-36 min-h-[48px] flex-1 resize-none rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-orange-400 focus:bg-white focus:ring-4 focus:ring-orange-100 disabled:cursor-not-allowed disabled:opacity-60"
           />
           {sending ? (
             <button
               type="button"
               onClick={() => abortRef.current?.abort()}
-              className="inline-flex h-[46px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-medium text-slate-600 transition hover:bg-slate-50"
+              className="inline-flex h-12 items-center gap-2 rounded-2xl border border-zinc-200 bg-white px-4 text-sm font-medium text-zinc-600 transition hover:border-zinc-300 hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100"
             >
               <Square className="h-4 w-4" aria-hidden="true" />
               Stop
@@ -275,13 +322,16 @@ export default function ChatPanel({ token, order, onCartUpdated, onOrderPlaced, 
             <button
               type="submit"
               disabled={!input.trim()}
-              className="inline-flex h-[46px] items-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-medium text-white transition hover:bg-emerald-700 disabled:opacity-50"
+              className="inline-flex h-12 items-center gap-2 rounded-2xl bg-orange-600 px-5 text-sm font-semibold text-white shadow-sm shadow-orange-200 transition hover:bg-orange-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-200 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Send className="h-4 w-4" aria-hidden="true" />
               Send
             </button>
           )}
         </form>
+        <p className="mx-auto mt-2 max-w-3xl text-center text-[11px] text-zinc-400">
+          Enter to send · Shift + Enter for a new line
+        </p>
       </div>
     </section>
   )

@@ -9,6 +9,9 @@ const DIETS = [
   { value: 'nonveg', label: 'Non-vegetarian' },
 ]
 
+const INPUT_CLASS =
+  'w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-sm text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-orange-400 focus:bg-white focus:ring-4 focus:ring-orange-100'
+
 export default function AuthScreen({ onAuth }) {
   const [mode, setMode] = useState('login')
   const [form, setForm] = useState({
@@ -72,37 +75,66 @@ export default function AuthScreen({ onAuth }) {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-100 p-4">
-      <div className="grid w-full max-w-4xl overflow-hidden rounded-3xl bg-white shadow-xl shadow-slate-300/50 md:grid-cols-2">
-        <div className="flex flex-col justify-between gap-8 bg-slate-950 p-8 text-slate-100">
-          <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500 text-slate-950">
+    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-orange-50 via-zinc-50 to-amber-100 p-4 sm:p-6">
+      <div className="grid w-full max-w-4xl overflow-hidden rounded-3xl border border-white/70 bg-white shadow-2xl shadow-orange-200/50 md:grid-cols-[1fr_1.1fr]">
+        <div className="relative flex flex-col justify-between gap-8 overflow-hidden bg-zinc-950 p-8 text-zinc-100">
+          <div
+            className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-orange-500/25 blur-3xl"
+            aria-hidden="true"
+          />
+          <div className="relative flex items-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-amber-500 text-white shadow-lg shadow-orange-900/40">
               <Utensils className="h-5 w-5" aria-hidden="true" />
             </span>
-            <span className="text-xl font-semibold">Twiggy Genie</span>
+            <span className="text-xl font-bold tracking-tight">Twiggy Genie</span>
           </div>
-          <div className="space-y-4">
-            <h1 className="text-3xl font-semibold leading-tight">
+          <div className="relative space-y-4">
+            <h1 className="text-3xl font-bold leading-tight tracking-tight">
               Food ordering that respects your diet.
             </h1>
-            <p className="text-sm leading-relaxed text-slate-400">
+            <p className="text-sm leading-relaxed text-zinc-400">
               Search restaurants, edit your cart, preview the bill, and place orders through a
               streaming Genie chat. Diet and allergen guardrails run on every order.
             </p>
+            <ul className="space-y-2 pt-2 text-xs text-zinc-400">
+              <li className="flex items-center gap-2">
+                <span className="h-1.5 w-1.5 rounded-full bg-orange-400" aria-hidden="true" />
+                Diet and allergen checks on every order
+              </li>
+              <li className="flex items-center gap-2">
+                <span className="h-1.5 w-1.5 rounded-full bg-orange-400" aria-hidden="true" />
+                Live cart and order tracking
+              </li>
+              <li className="flex items-center gap-2">
+                <span className="h-1.5 w-1.5 rounded-full bg-orange-400" aria-hidden="true" />
+                Inspect every tool call the Genie makes
+              </li>
+            </ul>
           </div>
           <button
             type="button"
             onClick={handleDemo}
             disabled={busy}
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-sm font-medium text-emerald-300 transition hover:bg-emerald-500/20 disabled:opacity-50"
+            className="relative inline-flex items-center justify-center gap-2 rounded-xl border border-orange-400/40 bg-orange-500/10 px-4 py-3 text-sm font-semibold text-orange-300 transition hover:border-orange-400/60 hover:bg-orange-500/20 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30 disabled:opacity-50"
           >
             <Sparkles className="h-4 w-4" aria-hidden="true" />
             Try Demo Eval User
           </button>
         </div>
 
-        <div className="p-8">
-          <div className="mb-6 grid grid-cols-2 rounded-xl bg-slate-100 p-1 text-sm font-medium">
+        <div className="p-6 sm:p-8">
+          <div className="mb-5">
+            <h2 className="text-xl font-bold tracking-tight text-zinc-900">
+              {mode === 'login' ? 'Welcome back' : 'Create your account'}
+            </h2>
+            <p className="mt-1 text-sm text-zinc-500">
+              {mode === 'login'
+                ? 'Log in to continue chatting with the Genie.'
+                : 'Set your city, diet, allergens, and budget once.'}
+            </p>
+          </div>
+
+          <div className="mb-6 grid grid-cols-2 gap-1 rounded-xl bg-zinc-100 p-1 text-sm font-semibold">
             {['login', 'signup'].map((item) => (
               <button
                 key={item}
@@ -112,7 +144,9 @@ export default function AuthScreen({ onAuth }) {
                   setError('')
                 }}
                 className={`rounded-lg px-3 py-2 capitalize transition ${
-                  mode === item ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
+                  mode === item
+                    ? 'bg-white text-zinc-900 shadow-sm'
+                    : 'text-zinc-500 hover:text-zinc-700'
                 }`}
               >
                 {item === 'login' ? 'Login' : 'Sign up'}
@@ -120,27 +154,27 @@ export default function AuthScreen({ onAuth }) {
             ))}
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} className="space-y-3.5">
             <label className="block text-sm">
-              <span className="mb-1 block font-medium text-slate-700">Email</span>
+              <span className="mb-1 block text-xs font-semibold text-zinc-700">Email</span>
               <input
                 type="email"
                 required
                 value={form.email}
                 onChange={(event) => update('email', event.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-slate-900 outline-none focus:border-emerald-500 focus:bg-white"
+                className={INPUT_CLASS}
                 placeholder="you@example.com"
               />
             </label>
             <label className="block text-sm">
-              <span className="mb-1 block font-medium text-slate-700">Password</span>
+              <span className="mb-1 block text-xs font-semibold text-zinc-700">Password</span>
               <input
                 type="password"
                 required
                 minLength={6}
                 value={form.password}
                 onChange={(event) => update('password', event.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-slate-900 outline-none focus:border-emerald-500 focus:bg-white"
+                className={INPUT_CLASS}
                 placeholder="At least 6 characters"
               />
             </label>
@@ -149,11 +183,11 @@ export default function AuthScreen({ onAuth }) {
               <>
                 <div className="grid grid-cols-2 gap-3">
                   <label className="block text-sm">
-                    <span className="mb-1 block font-medium text-slate-700">Diet</span>
+                    <span className="mb-1 block text-xs font-semibold text-zinc-700">Diet</span>
                     <select
                       value={form.diet}
                       onChange={(event) => update('diet', event.target.value)}
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-slate-900 outline-none focus:border-emerald-500 focus:bg-white"
+                      className={INPUT_CLASS}
                     >
                       {DIETS.map((diet) => (
                         <option key={diet.value} value={diet.value}>
@@ -163,43 +197,49 @@ export default function AuthScreen({ onAuth }) {
                     </select>
                   </label>
                   <label className="block text-sm">
-                    <span className="mb-1 block font-medium text-slate-700">City</span>
+                    <span className="mb-1 block text-xs font-semibold text-zinc-700">City</span>
                     <input
                       value={form.city}
                       onChange={(event) => update('city', event.target.value)}
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-slate-900 outline-none focus:border-emerald-500 focus:bg-white"
+                      className={INPUT_CLASS}
                       placeholder="Bengaluru"
                     />
                   </label>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <label className="block text-sm">
-                    <span className="mb-1 block font-medium text-slate-700">Allergens</span>
+                    <span className="mb-1 block text-xs font-semibold text-zinc-700">
+                      Allergens
+                    </span>
                     <input
                       value={form.allergens}
                       onChange={(event) => update('allergens', event.target.value)}
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-slate-900 outline-none focus:border-emerald-500 focus:bg-white"
+                      className={INPUT_CLASS}
                       placeholder="peanut, dairy"
                     />
                   </label>
                   <label className="block text-sm">
-                    <span className="mb-1 block font-medium text-slate-700">Default budget (₹)</span>
+                    <span className="mb-1 block text-xs font-semibold text-zinc-700">
+                      Default budget (₹)
+                    </span>
                     <input
                       type="number"
                       min="0"
                       value={form.defaultBudget}
                       onChange={(event) => update('defaultBudget', event.target.value)}
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-slate-900 outline-none focus:border-emerald-500 focus:bg-white"
+                      className={INPUT_CLASS}
                       placeholder="500"
                     />
                   </label>
                 </div>
                 <label className="block text-sm">
-                  <span className="mb-1 block font-medium text-slate-700">Delivery address</span>
+                  <span className="mb-1 block text-xs font-semibold text-zinc-700">
+                    Delivery address
+                  </span>
                   <input
                     value={form.address}
                     onChange={(event) => update('address', event.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-slate-900 outline-none focus:border-emerald-500 focus:bg-white"
+                    className={INPUT_CLASS}
                     placeholder="12 MG Road, Bengaluru"
                   />
                 </label>
@@ -207,7 +247,10 @@ export default function AuthScreen({ onAuth }) {
             )}
 
             {error && (
-              <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-600" role="alert">
+              <p
+                className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
+                role="alert"
+              >
                 {error}
               </p>
             )}
@@ -215,7 +258,7 @@ export default function AuthScreen({ onAuth }) {
             <button
               type="submit"
               disabled={busy}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-medium text-white transition hover:bg-slate-800 disabled:opacity-50"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-orange-600 px-4 py-3 text-sm font-semibold text-white shadow-sm shadow-orange-200 transition hover:bg-orange-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-200 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {busy ? 'Please wait...' : mode === 'login' ? 'Login' : 'Create account'}
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
